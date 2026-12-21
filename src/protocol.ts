@@ -73,27 +73,6 @@ function parseParamTypes(value: string): string[] {
     .filter((part) => part.length > 0)
 }
 
-function parseVariables(value: string): Record<string, string> | undefined {
-  if (!value.trim()) {
-    return undefined
-  }
-  const parsed = JSON.parse(value)
-  return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-    ? parsed as Record<string, string>
-    : undefined
-}
-
-function variablesChecker(value: string): boolean {
-  if (!value.trim()) {
-    return true
-  }
-  try {
-    return parseVariables(value) !== undefined
-  } catch {
-    return false
-  }
-}
-
 function splitSignature(value: string): [string, string] {
   const [className = "", method = ""] = value.split("#")
   return [className, method]
@@ -107,18 +86,6 @@ export const menu: FunctionDefinition[] = [
       classLoaderHashParam(),
       { name: "MinCost", inputType: "text", checker: () => true, value: "0" },
       { name: "DepthForJson", inputType: "text", checker: () => true, value: "3" },
-      {
-        name: "OGNL",
-        inputType: "text",
-        checker: () => true,
-        value: ""
-      },
-      {
-        name: "Variables(JSON)",
-        inputType: "text",
-        checker: variablesChecker,
-        value: ""
-      },
       { name: "Groovy (ctx, mdc)", inputType: "text", checker: () => true, value: "" },
       { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
     ],
@@ -128,10 +95,8 @@ export const menu: FunctionDefinition[] = [
       ...optionalClassLoaderHash(params[1] ?? ""),
       minCost: Number.parseInt(params[2] || "0", 10) || 0,
       depthForJson: Number.parseInt(params[3] || "3", 10) || 3,
-      ognl: params[4]?.trim(),
-      groovy: params[6]?.trim() || undefined,
-      scriptOnly: params[7] === "true" || undefined,
-      variables: parseVariables(params[5] ?? "")
+      groovy: params[4]?.trim() || undefined,
+      scriptOnly: params[5] === "true" || undefined
     })
   },
   {
@@ -143,18 +108,6 @@ export const menu: FunctionDefinition[] = [
       { name: "IncludeNested", inputType: "select", checker: () => true, value: "true", options: booleanOptions },
       { name: "PrintLvt", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
       { name: "DepthForJson", inputType: "text", checker: () => true, value: "3" },
-      {
-        name: "OGNL",
-        inputType: "text",
-        checker: () => true,
-        value: ""
-      },
-      {
-        name: "Variables(JSON)",
-        inputType: "text",
-        checker: variablesChecker,
-        value: ""
-      },
       { name: "Groovy (ctx, mdc, locals with LVT)", inputType: "text", checker: () => true, value: "" },
       { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
     ],
@@ -166,10 +119,8 @@ export const menu: FunctionDefinition[] = [
       includeNested: params[3] !== "false",
       printLvt: params[4] === "true",
       depthForJson: Number.parseInt(params[5] || "3", 10) || 3,
-      ognl: params[6]?.trim(),
-      groovy: params[8]?.trim() || undefined,
-      scriptOnly: params[9] === "true" || undefined,
-      variables: parseVariables(params[7] ?? "")
+      groovy: params[6]?.trim() || undefined,
+      scriptOnly: params[7] === "true" || undefined
     })
   },
   {

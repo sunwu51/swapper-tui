@@ -23,15 +23,14 @@ function actionIndex(name: string): number {
 
 describe("protocol", () => {
   test("buildInitialFormValues copies defaults", () => {
-    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", "", "", "false"])
+    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", "false"])
     expect(buildInitialFormValues(actionIndex("Exec"))[0]).toContain("ApplicationContext")
     expect(buildInitialFormValues(actionIndex("ChangeBody"))[3]).toBe("asm")
   })
 
   test("validateAction enforces signature checks", () => {
-    expect(validateAction(actionIndex("Watch"), ["com.demo.Service#run", "", "1", "3", "", "{\"x\":\"#req[0]\"}"])).toBe(true)
+    expect(validateAction(actionIndex("Watch"), ["com.demo.Service#run", "", "1", "3", "", "false"])).toBe(true)
     expect(validateAction(actionIndex("Watch"), ["com.demo.Service.run", "", "1", "3", "", ""])).toBe(false)
-    expect(validateAction(actionIndex("Watch"), ["com.demo.Service#run", "", "1", "3", "", "{bad"])).toBe(false)
   })
 
   test("buildPayload serializes change body request", () => {
@@ -80,17 +79,18 @@ describe("protocol", () => {
       const args = parseToolCall(index, values).params.arguments
       expect(args.groovy).toBe("return args[0]")
       expect(args.scriptOnly).toBe(true)
+      expect(args).not.toHaveProperty("ognl")
+      expect(args).not.toHaveProperty("variables")
     }
   })
 
   test("buildPayload serializes async diagnostic tool options", () => {
-    const watchPayload = parseToolCall(actionIndex("Watch"), ["a.B#c", "", "10", "4", "name", "{\"arg\":\"#req[0]\"}"])
+    const watchPayload = parseToolCall(actionIndex("Watch"), ["a.B#c", "", "10", "4", "return target.name", "false"])
     expect(watchPayload.params.name).toBe("watch")
     expect(watchPayload.params.arguments.signature).toBe("a.B#c")
+    expect(watchPayload.params.arguments.groovy).toBe("return target.name")
     expect(watchPayload.params.arguments.minCost).toBe(10)
     expect(watchPayload.params.arguments.depthForJson).toBe(4)
-    expect(watchPayload.params.arguments.ognl).toBe("name")
-    expect(watchPayload.params.arguments.variables).toEqual({ arg: "#req[0]" })
 
     const outerWatchPayload = parseToolCall(actionIndex("OuterWatch"), ["a.B#c", "", "*#run", "true", "true", "5", "", ""])
     expect(outerWatchPayload.params.name).toBe("outer_watch")
@@ -98,7 +98,6 @@ describe("protocol", () => {
     expect(outerWatchPayload.params.arguments.includeNested).toBe(true)
     expect(outerWatchPayload.params.arguments.printLvt).toBe(true)
     expect(outerWatchPayload.params.arguments.depthForJson).toBe(5)
-    expect(outerWatchPayload.params.arguments.ognl).toBeUndefined()
 
     const tracePayload = parseToolCall(actionIndex("Trace"), ["a.B#c", "", "0", "true", "true"])
     expect(tracePayload.params.name).toBe("trace")
