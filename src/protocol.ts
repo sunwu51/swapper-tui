@@ -2,7 +2,8 @@ import type { FunctionDefinition } from "./types.js"
 
 const engineOptions = [
   { name: "ASM", description: "Default bytecode engine", value: "asm" },
-  { name: "Javassist", description: "Source-level transformer", value: "javassist" }
+  { name: "Javassist", description: "Source-level transformer", value: "javassist" },
+  { name: "Groovy", description: "Script with target, args, ctx, mdc and proceed() for inner calls", value: "groovy" }
 ]
 
 const booleanOptions = [
@@ -28,6 +29,7 @@ function optionalClassLoaderHash(value: string): Record<string, string> {
 }
 
 function engineToMode(value: string): number {
+  if (value === "groovy") return 2
   return value === "javassist" ? 0 : 1
 }
 

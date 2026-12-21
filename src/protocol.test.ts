@@ -48,6 +48,13 @@ describe("protocol", () => {
     expect(payload.id).toBe(String(payload.params.arguments.logId))
   })
 
+  test("Groovy changes preserve the script and use mode 2", () => {
+    const body = parseToolCall(actionIndex("ChangeBody"), ["a.B#c", "", "int", "groovy", "return args[0]"])
+    const result = parseToolCall(actionIndex("ChangeResult"), ["a.B#c", "", "", "*#run", "groovy", "false", "return proceed()"])
+    expect(body.params.arguments).toMatchObject({ mode: 2, body: "return args[0]" })
+    expect(result.params.arguments).toMatchObject({ mode: 2, body: "return proceed()", includeNested: false })
+  })
+
   test("buildPayload serializes eval and decompile requests", () => {
     const decompilePayload = parseToolCall(actionIndex("Decompile"), ["demo.Service", "abc123"])
     expect(decompilePayload.params.name).toBe("decompile")
