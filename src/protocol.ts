@@ -118,7 +118,9 @@ export const menu: FunctionDefinition[] = [
         inputType: "text",
         checker: variablesChecker,
         value: ""
-      }
+      },
+      { name: "Groovy (instead of OGNL)", inputType: "text", checker: () => true, value: "" },
+      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
     ],
     toPayload: (params: string[]) => toolCall("watch", {
       ...commonArgs(),
@@ -127,6 +129,8 @@ export const menu: FunctionDefinition[] = [
       minCost: Number.parseInt(params[2] || "0", 10) || 0,
       depthForJson: Number.parseInt(params[3] || "3", 10) || 3,
       ognl: params[4]?.trim(),
+      groovy: params[6]?.trim() || undefined,
+      scriptOnly: params[7] === "true" || undefined,
       variables: parseVariables(params[5] ?? "")
     })
   },
@@ -150,7 +154,9 @@ export const menu: FunctionDefinition[] = [
         inputType: "text",
         checker: variablesChecker,
         value: ""
-      }
+      },
+      { name: "Groovy (instead of OGNL)", inputType: "text", checker: () => true, value: "" },
+      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
     ],
     toPayload: (params: string[]) => toolCall("outer_watch", {
       ...commonArgs(),
@@ -161,6 +167,8 @@ export const menu: FunctionDefinition[] = [
       printLvt: params[4] === "true",
       depthForJson: Number.parseInt(params[5] || "3", 10) || 3,
       ognl: params[6]?.trim(),
+      groovy: params[8]?.trim() || undefined,
+      scriptOnly: params[9] === "true" || undefined,
       variables: parseVariables(params[7] ?? "")
     })
   },

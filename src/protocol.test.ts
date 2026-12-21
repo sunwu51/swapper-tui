@@ -23,7 +23,7 @@ function actionIndex(name: string): number {
 
 describe("protocol", () => {
   test("buildInitialFormValues copies defaults", () => {
-    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", ""])
+    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", "", "", "false"])
     expect(buildInitialFormValues(actionIndex("Exec"))[0]).toContain("ApplicationContext")
     expect(buildInitialFormValues(actionIndex("ChangeBody"))[3]).toBe("asm")
   })
@@ -69,6 +69,18 @@ describe("protocol", () => {
     const execPayload = parseToolCall(actionIndex("Exec"), execValues)
     expect(execPayload.params.name).toBe("exec")
     expect(execPayload.params.arguments.classLoaderHash).toBe("exec-loader")
+  })
+
+  test("watch forms append Groovy options without shifting existing fields", () => {
+    for (const name of ["Watch", "OuterWatch"]) {
+      const index = actionIndex(name)
+      const values = buildInitialFormValues(index)
+      values[values.length - 2] = "return args[0]"
+      values[values.length - 1] = "true"
+      const args = parseToolCall(index, values).params.arguments
+      expect(args.groovy).toBe("return args[0]")
+      expect(args.scriptOnly).toBe(true)
+    }
   })
 
   test("buildPayload serializes async diagnostic tool options", () => {
