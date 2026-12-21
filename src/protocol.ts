@@ -119,7 +119,7 @@ export const menu: FunctionDefinition[] = [
         checker: variablesChecker,
         value: ""
       },
-      { name: "Groovy (instead of OGNL)", inputType: "text", checker: () => true, value: "" },
+      { name: "Groovy (ctx, mdc)", inputType: "text", checker: () => true, value: "" },
       { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
     ],
     toPayload: (params: string[]) => toolCall("watch", {
@@ -155,7 +155,7 @@ export const menu: FunctionDefinition[] = [
         checker: variablesChecker,
         value: ""
       },
-      { name: "Groovy (instead of OGNL)", inputType: "text", checker: () => true, value: "" },
+      { name: "Groovy (ctx, mdc, locals with LVT)", inputType: "text", checker: () => true, value: "" },
       { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
     ],
     toPayload: (params: string[]) => toolCall("outer_watch", {
