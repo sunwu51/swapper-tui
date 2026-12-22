@@ -23,15 +23,15 @@ function actionIndex(name: string): number {
 
 describe("protocol", () => {
   test("buildInitialFormValues copies defaults", () => {
-    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", ""])
+    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", "false"])
     expect(buildInitialFormValues(actionIndex("Exec"))[0]).toContain("ApplicationContext")
-    expect(buildInitialFormValues(actionIndex("ChangeBody"))[3]).toBe("asm")
+    expect(buildInitialFormValues(actionIndex("ChangeBody"))[3]).toBe("groovy")
+    expect(buildInitialFormValues(actionIndex("ChangeResult"))[4]).toBe("groovy")
   })
 
   test("validateAction enforces signature checks", () => {
-    expect(validateAction(actionIndex("Watch"), ["com.demo.Service#run", "", "1", "3", "", "{\"x\":\"#req[0]\"}"])).toBe(true)
+    expect(validateAction(actionIndex("Watch"), ["com.demo.Service#run", "", "1", "3", "", "false"])).toBe(true)
     expect(validateAction(actionIndex("Watch"), ["com.demo.Service.run", "", "1", "3", "", ""])).toBe(false)
-    expect(validateAction(actionIndex("Watch"), ["com.demo.Service#run", "", "1", "3", "", "{bad"])).toBe(false)
   })
 
   test("buildPayload serializes change body request", () => {
@@ -47,6 +47,13 @@ describe("protocol", () => {
     expect(payload.params.arguments.mode).toBe(0)
     expect(typeof payload.id).toBe("string")
     expect(payload.id).toBe(String(payload.params.arguments.logId))
+  })
+
+  test("Groovy changes preserve the script and use mode 2", () => {
+    const body = parseToolCall(actionIndex("ChangeBody"), ["a.B#c", "", "int", "groovy", "return args[0]"])
+    const result = parseToolCall(actionIndex("ChangeResult"), ["a.B#c", "", "", "*#run", "groovy", "false", "return proceed()"])
+    expect(body.params.arguments).toMatchObject({ mode: 2, body: "return args[0]" })
+    expect(result.params.arguments).toMatchObject({ mode: 2, body: "return proceed()", includeNested: false })
   })
 
   test("buildPayload serializes eval and decompile requests", () => {
@@ -71,14 +78,40 @@ describe("protocol", () => {
     expect(execPayload.params.arguments.classLoaderHash).toBe("exec-loader")
   })
 
+  test("watch forms append Groovy options without shifting existing fields", () => {
+    for (const name of ["Watch", "OuterWatch"]) {
+      const index = actionIndex(name)
+      const values = buildInitialFormValues(index)
+      values[values.length - 2] = "return args[0]"
+      values[values.length - 1] = "true"
+      const args = parseToolCall(index, values).params.arguments
+      expect(args.groovy).toBe("return args[0]")
+      expect(args.scriptOnly).toBe(true)
+      expect(args).not.toHaveProperty("libraryFields")
+      expect(args).not.toHaveProperty("ognl")
+      expect(args).not.toHaveProperty("variables")
+    }
+  })
+
+  test("library draft run serializes arguments without field metadata", () => {
+    const index = actionIndex("GroovyLibrary")
+    const values = ["run", "abc", "helper", "def add(a,b){a+b}", "add", "[1,2]"]
+    expect(validateAction(index, values)).toBe(true)
+    const payload = parseToolCall(index, values)
+    expect(payload.params.name).toBe("groovy_library")
+    expect(payload.params.arguments).toMatchObject({action:"run",classLoaderHash:"abc",namespace:"helper",function:"add",args:[1,2]})
+    expect(payload.params.arguments).not.toHaveProperty("fields")
+    values[5] = "{}"
+    expect(validateAction(index, values)).toBe(false)
+  })
+
   test("buildPayload serializes async diagnostic tool options", () => {
-    const watchPayload = parseToolCall(actionIndex("Watch"), ["a.B#c", "", "10", "4", "name", "{\"arg\":\"#req[0]\"}"])
+    const watchPayload = parseToolCall(actionIndex("Watch"), ["a.B#c", "", "10", "4", "return target.name", "false"])
     expect(watchPayload.params.name).toBe("watch")
     expect(watchPayload.params.arguments.signature).toBe("a.B#c")
+    expect(watchPayload.params.arguments.groovy).toBe("return target.name")
     expect(watchPayload.params.arguments.minCost).toBe(10)
     expect(watchPayload.params.arguments.depthForJson).toBe(4)
-    expect(watchPayload.params.arguments.ognl).toBe("name")
-    expect(watchPayload.params.arguments.variables).toEqual({ arg: "#req[0]" })
 
     const outerWatchPayload = parseToolCall(actionIndex("OuterWatch"), ["a.B#c", "", "*#run", "true", "true", "5", "", ""])
     expect(outerWatchPayload.params.name).toBe("outer_watch")
@@ -86,7 +119,6 @@ describe("protocol", () => {
     expect(outerWatchPayload.params.arguments.includeNested).toBe(true)
     expect(outerWatchPayload.params.arguments.printLvt).toBe(true)
     expect(outerWatchPayload.params.arguments.depthForJson).toBe(5)
-    expect(outerWatchPayload.params.arguments.ognl).toBeUndefined()
 
     const tracePayload = parseToolCall(actionIndex("Trace"), ["a.B#c", "", "0", "true", "true"])
     expect(tracePayload.params.name).toBe("trace")
@@ -130,6 +162,6 @@ describe("protocol", () => {
   })
 
   test("menu preserves expected action count", () => {
-    expect(menu.map((item) => item.name)).toEqual(["Watch", "OuterWatch", "Trace", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses", "Eval", "Exec", "Reset"])
+    expect(menu.map((item) => item.name)).toEqual(["Watch", "OuterWatch", "Trace", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses", "Eval", "Exec", "GroovyLibrary", "Reset"])
   })
 })
