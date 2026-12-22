@@ -23,7 +23,7 @@ function actionIndex(name: string): number {
 
 describe("protocol", () => {
   test("buildInitialFormValues copies defaults", () => {
-    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", "false"])
+    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", "false", ""])
     expect(buildInitialFormValues(actionIndex("Exec"))[0]).toContain("ApplicationContext")
     expect(buildInitialFormValues(actionIndex("ChangeBody"))[3]).toBe("groovy")
     expect(buildInitialFormValues(actionIndex("ChangeResult"))[4]).toBe("groovy")
@@ -82,8 +82,9 @@ describe("protocol", () => {
     for (const name of ["Watch", "OuterWatch"]) {
       const index = actionIndex(name)
       const values = buildInitialFormValues(index)
-      values[values.length - 2] = "return args[0]"
-      values[values.length - 1] = "true"
+      const groovyIndex = name === "Watch" ? 4 : 6
+      values[groovyIndex] = "return args[0]"
+      values[groovyIndex + 1] = "true"
       const args = parseToolCall(index, values).params.arguments
       expect(args.groovy).toBe("return args[0]")
       expect(args.scriptOnly).toBe(true)
@@ -125,6 +126,13 @@ describe("protocol", () => {
     expect(tracePayload.params.arguments.ignoreZero).toBe(true)
     expect(tracePayload.params.arguments.includeNested).toBe(true)
 
+    const monitorPayload = parseToolCall(actionIndex("Monitor"), ["a.B#c", "", "30"])
+    expect(monitorPayload.params.name).toBe("monitor")
+    expect(monitorPayload.params.arguments).toMatchObject({ signature: "a.B#c", duration: 30 })
+    for (const duration of ["", "0", "1.5", "3601", "abc"]) {
+      expect(validateAction(actionIndex("Monitor"), ["a.B#c", "", duration])).toBe(false)
+    }
+
     const changeResultPayload = parseToolCall(actionIndex("ChangeResult"),
       ["a.B#c", "", "int", "a.Inner#call", "asm", "false", "$_ = 1;"])
     expect(changeResultPayload.params.name).toBe("change_result")
@@ -134,13 +142,32 @@ describe("protocol", () => {
     expect(changeResultPayload.params.arguments.body).toBe("$_ = 1;")
   })
 
+  test("hit limit is optional for watch, outer watch and trace", () => {
+    for (const actionName of ["Watch", "OuterWatch", "Trace"]) {
+      const index = actionIndex(actionName)
+      const values = buildInitialFormValues(index)
+      values[0] = "demo.Service#run"
+      if (actionName === "OuterWatch") values[2] = "demo.Inner#call"
+      expect(parseToolCall(index, values).params.arguments).not.toHaveProperty("maxHit")
+      const last = values.length - 1
+      expect(menu[index]?.params[last]?.name).toContain("MaxHit")
+      values[last] = "500"
+      expect(validateAction(index, values)).toBe(true)
+      expect(parseToolCall(index, values).params.arguments.maxHit).toBe(500)
+      for (const invalid of ["0", "-1", "1.5", "abc"]) {
+        values[last] = invalid
+        expect(validateAction(index, values)).toBe(false)
+      }
+    }
+  })
+
   test("class-target actions expose an optional hash and omit it when blank", () => {
-    const classTargetActions = ["Watch", "OuterWatch", "Trace", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses"]
+    const classTargetActions = ["Watch", "OuterWatch", "Trace", "Monitor", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses"]
     for (const actionName of classTargetActions) {
       const index = actionIndex(actionName)
       expect(menu[index]?.params[1]?.name).toBe("ClassLoaderHash (optional)")
       const values = buildInitialFormValues(index)
-      if (["Watch", "OuterWatch", "Trace"].includes(actionName)) {
+      if (["Watch", "OuterWatch", "Trace", "Monitor"].includes(actionName)) {
         values[0] = "demo.Service#run"
       } else if (["ChangeBody", "ChangeResult"].includes(actionName)) {
         values[0] = "demo.Service#run"
@@ -162,6 +189,6 @@ describe("protocol", () => {
   })
 
   test("menu preserves expected action count", () => {
-    expect(menu.map((item) => item.name)).toEqual(["Watch", "OuterWatch", "Trace", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses", "Eval", "Exec", "GroovyLibrary", "Reset"])
+    expect(menu.map((item) => item.name)).toEqual(["Watch", "OuterWatch", "Trace", "Monitor", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses", "Eval", "Exec", "GroovyLibrary", "Reset"])
   })
 })

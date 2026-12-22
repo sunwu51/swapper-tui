@@ -19,6 +19,25 @@ function nonEmptyChecker(value: string): boolean {
   return value.trim().length > 0
 }
 
+function durationChecker(value: string): boolean {
+  const duration = Number(value)
+  return Number.isInteger(duration) && duration >= 1 && duration <= 3600
+}
+
+function maxHitChecker(value: string): boolean {
+  if (value.trim() === "") return true
+  const hits = Number(value)
+  return Number.isInteger(hits) && hits >= 1 && hits <= 2147483647
+}
+
+function maxHitParam() {
+  return { name: "MaxHit (empty: default 100)", inputType: "text" as const, checker: maxHitChecker, value: "" }
+}
+
+function optionalMaxHit(value: string): Record<string, number> {
+  return value.trim() ? { maxHit: Number(value) } : {}
+}
+
 function classLoaderHashParam() {
   return { name: "ClassLoaderHash (optional)", inputType: "text" as const, checker: () => true, value: "" }
 }
@@ -99,7 +118,8 @@ export const menu: FunctionDefinition[] = [
       { name: "MinCost", inputType: "text", checker: () => true, value: "0" },
       { name: "DepthForJson", inputType: "text", checker: () => true, value: "3" },
       { name: "Groovy (ctx, mdc)", inputType: "text", checker: () => true, value: "" },
-      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
+      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
+      maxHitParam()
     ],
     toPayload: (params: string[]) => toolCall("watch", {
       ...commonArgs(),
@@ -108,7 +128,8 @@ export const menu: FunctionDefinition[] = [
       minCost: Number.parseInt(params[2] || "0", 10) || 0,
       depthForJson: Number.parseInt(params[3] || "3", 10) || 3,
       groovy: params[4]?.trim() || undefined,
-      scriptOnly: params[5] === "true" || undefined
+      scriptOnly: params[5] === "true" || undefined,
+      ...optionalMaxHit(params[6] ?? "")
     })
   },
   {
@@ -121,7 +142,8 @@ export const menu: FunctionDefinition[] = [
       { name: "PrintLvt", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
       { name: "DepthForJson", inputType: "text", checker: () => true, value: "3" },
       { name: "Groovy (ctx, mdc, locals with LVT)", inputType: "text", checker: () => true, value: "" },
-      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
+      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
+      maxHitParam()
     ],
     toPayload: (params: string[]) => toolCall("outer_watch", {
       ...commonArgs(),
@@ -132,7 +154,8 @@ export const menu: FunctionDefinition[] = [
       printLvt: params[4] === "true",
       depthForJson: Number.parseInt(params[5] || "3", 10) || 3,
       groovy: params[6]?.trim() || undefined,
-      scriptOnly: params[7] === "true" || undefined
+      scriptOnly: params[7] === "true" || undefined,
+      ...optionalMaxHit(params[8] ?? "")
     })
   },
   {
@@ -142,7 +165,8 @@ export const menu: FunctionDefinition[] = [
       classLoaderHashParam(),
       { name: "MinCost", inputType: "text", checker: () => true, value: "0" },
       { name: "IgnoreSubMethodZeroCost", inputType: "select", checker: () => true, value: "true", options: booleanOptions },
-      { name: "IncludeNested", inputType: "select", checker: () => true, value: "true", options: booleanOptions }
+      { name: "IncludeNested", inputType: "select", checker: () => true, value: "true", options: booleanOptions },
+      maxHitParam()
     ],
     toPayload: (params: string[]) => toolCall("trace", {
       ...commonArgs(),
@@ -150,7 +174,22 @@ export const menu: FunctionDefinition[] = [
       ...optionalClassLoaderHash(params[1] ?? ""),
       minCost: Number.parseInt(params[2] || "0", 10) || 0,
       ignoreZero: params[3] !== "false",
-      includeNested: params[4] !== "false"
+      includeNested: params[4] !== "false",
+      ...optionalMaxHit(params[5] ?? "")
+    })
+  },
+  {
+    name: "Monitor",
+    params: [
+      { name: "ClassName#MethodName", inputType: "text", checker: classAndMethodChecker, value: "" },
+      classLoaderHashParam(),
+      { name: "Duration (seconds, 1-3600)", inputType: "text", checker: durationChecker, value: "60" }
+    ],
+    toPayload: (params: string[]) => toolCall("monitor", {
+      ...commonArgs(),
+      signature: params[0],
+      ...optionalClassLoaderHash(params[1] ?? ""),
+      duration: Number(params[2])
     })
   },
   {
