@@ -1,9 +1,9 @@
 import type { FunctionDefinition } from "./types.js"
 
 const engineOptions = [
-  { name: "ASM", description: "Default bytecode engine", value: "asm" },
-  { name: "Javassist", description: "Source-level transformer", value: "javassist" },
-  { name: "Groovy", description: "Script with target, args, ctx, mdc and proceed() for inner calls", value: "groovy" }
+  { name: "Groovy", description: "Default. Script with target, args, ctx, mdc and proceed() for inner calls", value: "groovy" },
+  { name: "ASM", description: "Java source, bytecode engine", value: "asm" },
+  { name: "Javassist", description: "Java source, source-level transformer", value: "javassist" }
 ]
 
 const booleanOptions = [
@@ -29,8 +29,8 @@ function optionalClassLoaderHash(value: string): Record<string, string> {
 }
 
 function engineToMode(value: string): number {
-  if (value === "groovy") return 2
-  return value === "javassist" ? 0 : 1
+  if (value === "javassist") return 0
+  return value === "asm" ? 1 : 2
 }
 
 function randomString(length: number): string {
@@ -99,8 +99,7 @@ export const menu: FunctionDefinition[] = [
       { name: "MinCost", inputType: "text", checker: () => true, value: "0" },
       { name: "DepthForJson", inputType: "text", checker: () => true, value: "3" },
       { name: "Groovy (ctx, mdc)", inputType: "text", checker: () => true, value: "" },
-      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
-      { name: "Library field IDs (comma-separated)", inputType: "text", checker: () => true, value: "" }
+      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
     ],
     toPayload: (params: string[]) => toolCall("watch", {
       ...commonArgs(),
@@ -109,8 +108,7 @@ export const menu: FunctionDefinition[] = [
       minCost: Number.parseInt(params[2] || "0", 10) || 0,
       depthForJson: Number.parseInt(params[3] || "3", 10) || 3,
       groovy: params[4]?.trim() || undefined,
-      scriptOnly: params[5] === "true" || undefined,
-      libraryFields: params[6]?.trim() ? parseParamTypes(params[6]) : undefined
+      scriptOnly: params[5] === "true" || undefined
     })
   },
   {
@@ -123,8 +121,7 @@ export const menu: FunctionDefinition[] = [
       { name: "PrintLvt", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
       { name: "DepthForJson", inputType: "text", checker: () => true, value: "3" },
       { name: "Groovy (ctx, mdc, locals with LVT)", inputType: "text", checker: () => true, value: "" },
-      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
-      { name: "Library field IDs (comma-separated)", inputType: "text", checker: () => true, value: "" }
+      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
     ],
     toPayload: (params: string[]) => toolCall("outer_watch", {
       ...commonArgs(),
@@ -135,8 +132,7 @@ export const menu: FunctionDefinition[] = [
       printLvt: params[4] === "true",
       depthForJson: Number.parseInt(params[5] || "3", 10) || 3,
       groovy: params[6]?.trim() || undefined,
-      scriptOnly: params[7] === "true" || undefined,
-      libraryFields: params[8]?.trim() ? parseParamTypes(params[8]) : undefined
+      scriptOnly: params[7] === "true" || undefined
     })
   },
   {
@@ -163,7 +159,7 @@ export const menu: FunctionDefinition[] = [
       { name: "ClassName#MethodName", inputType: "text", checker: classAndMethodChecker, value: "" },
       classLoaderHashParam(),
       { name: "ParamTypes", inputType: "text", checker: () => true, value: "" },
-      { name: "Engine", inputType: "select", checker: () => true, value: "asm", options: engineOptions },
+      { name: "Engine", inputType: "select", checker: () => true, value: "groovy", options: engineOptions },
       { name: "Body", inputType: "textarea", checker: () => true, value: "" }
     ],
     toPayload: (params: string[]) => {
@@ -186,7 +182,7 @@ export const menu: FunctionDefinition[] = [
       classLoaderHashParam(),
       { name: "ParamTypes", inputType: "text", checker: () => true, value: "" },
       { name: "InnerClassName#InnerMethodName", inputType: "text", checker: classAndMethodChecker, value: "" },
-      { name: "Engine", inputType: "select", checker: () => true, value: "asm", options: engineOptions },
+      { name: "Engine", inputType: "select", checker: () => true, value: "groovy", options: engineOptions },
       { name: "IncludeNested", inputType: "select", checker: () => true, value: "true", options: booleanOptions },
       { name: "Body", inputType: "textarea", checker: () => true, value: "" }
     ],
@@ -285,18 +281,17 @@ public class Exec{
     name: "GroovyLibrary",
     params: [
       { name: "Action", inputType: "select", checker: nonEmptyChecker, value: "list",
-        options: ["list","validate","run","publish","enable","disable","unload"].map(value => ({ name: value, description: value, value })) },
+        options: ["list","validate","run","publish","unload"].map(value => ({ name: value, description: value, value })) },
       classLoaderHashParam(),
       { name: "Namespace", inputType: "text", checker: () => true, value: "" },
       { name: "Source (validate/run/publish)", inputType: "textarea", checker: () => true, value: "" },
-      { name: "Optional fields JSON", inputType: "textarea", checker: jsonArrayChecker, value: "[]" },
       { name: "Function (run)", inputType: "text", checker: () => true, value: "" },
       { name: "Arguments JSON (run)", inputType: "textarea", checker: jsonArrayChecker, value: "[]" }
     ],
     toPayload: (params: string[]) => toolCall("groovy_library", {
       ...commonArgs(), action: params[0], ...optionalClassLoaderHash(params[1] ?? ""),
-      namespace: params[2], source: params[3], fields: parseJsonArray(params[4]),
-      function: params[5], args: parseJsonArray(params[6])
+      namespace: params[2], source: params[3],
+      function: params[4], args: parseJsonArray(params[5])
     })
   },
   {
