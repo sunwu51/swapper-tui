@@ -23,7 +23,7 @@ function actionIndex(name: string): number {
 
 describe("protocol", () => {
   test("buildInitialFormValues copies defaults", () => {
-    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", "false"])
+    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", "false", ""])
     expect(buildInitialFormValues(actionIndex("Exec"))[0]).toContain("ApplicationContext")
     expect(buildInitialFormValues(actionIndex("ChangeBody"))[3]).toBe("asm")
   })
@@ -81,14 +81,27 @@ describe("protocol", () => {
     for (const name of ["Watch", "OuterWatch"]) {
       const index = actionIndex(name)
       const values = buildInitialFormValues(index)
-      values[values.length - 2] = "return args[0]"
-      values[values.length - 1] = "true"
+      values[values.length - 3] = "return args[0]"
+      values[values.length - 2] = "true"
+      values[values.length - 1] = "otel.traceId, http.request"
       const args = parseToolCall(index, values).params.arguments
       expect(args.groovy).toBe("return args[0]")
       expect(args.scriptOnly).toBe(true)
+      expect(args.libraryFields).toEqual(["otel.traceId","http.request"])
       expect(args).not.toHaveProperty("ognl")
       expect(args).not.toHaveProperty("variables")
     }
+  })
+
+  test("library draft run serializes structured fields and arguments", () => {
+    const index = actionIndex("GroovyLibrary")
+    const values = ["run", "abc", "helper", "def add(a,b){a+b}", "[]", "add", "[1,2]"]
+    expect(validateAction(index, values)).toBe(true)
+    const payload = parseToolCall(index, values)
+    expect(payload.params.name).toBe("groovy_library")
+    expect(payload.params.arguments).toMatchObject({action:"run",classLoaderHash:"abc",namespace:"helper",function:"add",args:[1,2],fields:[]})
+    values[6] = "{}"
+    expect(validateAction(index, values)).toBe(false)
   })
 
   test("buildPayload serializes async diagnostic tool options", () => {
@@ -148,6 +161,6 @@ describe("protocol", () => {
   })
 
   test("menu preserves expected action count", () => {
-    expect(menu.map((item) => item.name)).toEqual(["Watch", "OuterWatch", "Trace", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses", "Eval", "Exec", "Reset"])
+    expect(menu.map((item) => item.name)).toEqual(["Watch", "OuterWatch", "Trace", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses", "Eval", "Exec", "GroovyLibrary", "Reset"])
   })
 })

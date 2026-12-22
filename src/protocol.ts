@@ -68,6 +68,16 @@ function toolCall(name: string, args: Record<string, unknown>): string {
   })
 }
 
+function parseJsonArray(value: string): unknown[] {
+  const parsed = JSON.parse(value || "[]")
+  if (!Array.isArray(parsed)) throw new Error("Expected a JSON array")
+  return parsed
+}
+
+function jsonArrayChecker(value: string): boolean {
+  try { parseJsonArray(value); return true } catch { return false }
+}
+
 function parseParamTypes(value: string): string[] {
   return value
     .split(",")
@@ -89,7 +99,8 @@ export const menu: FunctionDefinition[] = [
       { name: "MinCost", inputType: "text", checker: () => true, value: "0" },
       { name: "DepthForJson", inputType: "text", checker: () => true, value: "3" },
       { name: "Groovy (ctx, mdc)", inputType: "text", checker: () => true, value: "" },
-      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
+      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
+      { name: "Library field IDs (comma-separated)", inputType: "text", checker: () => true, value: "" }
     ],
     toPayload: (params: string[]) => toolCall("watch", {
       ...commonArgs(),
@@ -98,7 +109,8 @@ export const menu: FunctionDefinition[] = [
       minCost: Number.parseInt(params[2] || "0", 10) || 0,
       depthForJson: Number.parseInt(params[3] || "3", 10) || 3,
       groovy: params[4]?.trim() || undefined,
-      scriptOnly: params[5] === "true" || undefined
+      scriptOnly: params[5] === "true" || undefined,
+      libraryFields: params[6]?.trim() ? parseParamTypes(params[6]) : undefined
     })
   },
   {
@@ -111,7 +123,8 @@ export const menu: FunctionDefinition[] = [
       { name: "PrintLvt", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
       { name: "DepthForJson", inputType: "text", checker: () => true, value: "3" },
       { name: "Groovy (ctx, mdc, locals with LVT)", inputType: "text", checker: () => true, value: "" },
-      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions }
+      { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
+      { name: "Library field IDs (comma-separated)", inputType: "text", checker: () => true, value: "" }
     ],
     toPayload: (params: string[]) => toolCall("outer_watch", {
       ...commonArgs(),
@@ -122,7 +135,8 @@ export const menu: FunctionDefinition[] = [
       printLvt: params[4] === "true",
       depthForJson: Number.parseInt(params[5] || "3", 10) || 3,
       groovy: params[6]?.trim() || undefined,
-      scriptOnly: params[7] === "true" || undefined
+      scriptOnly: params[7] === "true" || undefined,
+      libraryFields: params[8]?.trim() ? parseParamTypes(params[8]) : undefined
     })
   },
   {
@@ -265,6 +279,24 @@ import java.util.*;
 public class Exec{
   public void exec() {${params[0] ?? ""}}
 }`
+    })
+  },
+  {
+    name: "GroovyLibrary",
+    params: [
+      { name: "Action", inputType: "select", checker: nonEmptyChecker, value: "list",
+        options: ["list","validate","run","publish","enable","disable","unload"].map(value => ({ name: value, description: value, value })) },
+      classLoaderHashParam(),
+      { name: "Namespace", inputType: "text", checker: () => true, value: "" },
+      { name: "Source (validate/run/publish)", inputType: "textarea", checker: () => true, value: "" },
+      { name: "Optional fields JSON", inputType: "textarea", checker: jsonArrayChecker, value: "[]" },
+      { name: "Function (run)", inputType: "text", checker: () => true, value: "" },
+      { name: "Arguments JSON (run)", inputType: "textarea", checker: jsonArrayChecker, value: "[]" }
+    ],
+    toPayload: (params: string[]) => toolCall("groovy_library", {
+      ...commonArgs(), action: params[0], ...optionalClassLoaderHash(params[1] ?? ""),
+      namespace: params[2], source: params[3], fields: parseJsonArray(params[4]),
+      function: params[5], args: parseJsonArray(params[6])
     })
   },
   {
