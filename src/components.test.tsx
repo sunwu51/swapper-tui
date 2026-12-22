@@ -15,7 +15,7 @@ describe("components", () => {
   test("ActionMenu renders menu title and options", async () => {
     setup = await testRender(<ActionMenu focused selectedIndex={0} onChange={() => {}} onSelect={() => {}} />, {
       width: 70,
-      height: 20
+      height: 26
     })
     await setup.renderOnce()
     const frame = setup.captureCharFrame()
