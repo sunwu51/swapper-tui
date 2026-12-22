@@ -12,7 +12,8 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-latest
+    # codesign needs macOS. Hosted arm64 Macs are often unavailable, and Intel ones can sign both.
+    runs-on: macos-15-intel
     environment: release
 
     steps:
