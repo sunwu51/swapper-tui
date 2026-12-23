@@ -183,23 +183,23 @@ export const menu: FunctionDefinition[] = [
     params: [
       { name: "ClassName#MethodName", inputType: "text", checker: classAndMethodChecker, value: "" },
       classLoaderHashParam(),
-      { name: "JVM descriptor", inputType: "text", checker: value => /^\(.*\).+$/.test(value), value: "" },
       { name: "Source line", inputType: "text", checker: value => /^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 65535, value: "" },
       { name: "PrintFormat", inputType: "select", checker: () => true, value: "1", options: [
-        { name: "Text", description: "Object identities", value: "1" },
-        { name: "JSON", description: "Bounded field preview", value: "2" }
+        { name: "toString", description: "Default", value: "1" },
+        { name: "toJson", description: "Same JSON as Watch", value: "2" }
       ] },
       { name: "JSON depth (1-5)", inputType: "text", checker: value => /^[1-5]$/.test(value), value: "3" },
+      { name: "Groovy (replaces output: locals, target, line, ctx, mdc)", inputType: "text", checker: () => true, value: "" },
       maxHitParam()
     ],
     toPayload: (params: string[]) => toolCall("line_watch", {
       ...commonArgs(),
       signature: params[0],
       ...optionalClassLoaderHash(params[1] ?? ""),
-      descriptor: params[2],
-      line: Number(params[3]),
-      printFormat: Number(params[4]),
-      depthForJson: Number(params[5]),
+      line: Number(params[2]),
+      printFormat: Number(params[3]),
+      depthForJson: Number(params[4]),
+      groovy: params[5]?.trim() || undefined,
       ...optionalMaxHit(params[6] ?? "")
     })
   },

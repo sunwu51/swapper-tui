@@ -188,16 +188,16 @@ describe("protocol", () => {
     }
   })
 
-  test("line watch targets an exact descriptor and source line", () => {
+  test("line watch targets a method and source line", () => {
     const index = actionIndex("LineWatch")
-    const values = ["a.B#run", " 1a ", "(I)V", "51", "2", "4", "7"]
+    const values = ["a.B#run", " 1a ", "51", "2", "4", " return locals.n ", "7"]
     expect(validateAction(index, values)).toBe(true)
     expect(parseToolCall(index, values).params).toMatchObject({
       name: "line_watch",
-      arguments: { signature: "a.B#run", classLoaderHash: "1a", descriptor: "(I)V", line: 51, printFormat: 2, depthForJson: 4, maxHit: 7 }
+      arguments: { signature: "a.B#run", classLoaderHash: "1a", line: 51, printFormat: 2, depthForJson: 4, groovy: "return locals.n", maxHit: 7 }
     })
     for (const line of ["0", "65536", "-2", "1.1", ""]) {
-      values[3] = line
+      values[2] = line
       expect(validateAction(index, values)).toBe(false)
     }
   })
