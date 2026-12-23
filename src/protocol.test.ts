@@ -162,12 +162,12 @@ describe("protocol", () => {
   })
 
   test("class-target actions expose an optional hash and omit it when blank", () => {
-    const classTargetActions = ["Watch", "OuterWatch", "Trace", "Monitor", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses"]
+    const classTargetActions = ["Watch", "OuterWatch", "Trace", "LineWatch", "Monitor", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses"]
     for (const actionName of classTargetActions) {
       const index = actionIndex(actionName)
       expect(menu[index]?.params[1]?.name).toBe("ClassLoaderHash (optional)")
       const values = buildInitialFormValues(index)
-      if (["Watch", "OuterWatch", "Trace", "Monitor"].includes(actionName)) {
+      if (["Watch", "OuterWatch", "Trace", "LineWatch", "Monitor"].includes(actionName)) {
         values[0] = "demo.Service#run"
       } else if (["ChangeBody", "ChangeResult"].includes(actionName)) {
         values[0] = "demo.Service#run"
@@ -188,7 +188,21 @@ describe("protocol", () => {
     }
   })
 
+  test("line watch targets a method and source line", () => {
+    const index = actionIndex("LineWatch")
+    const values = ["a.B#run", " 1a ", "51", "2", "4", " return locals.n ", "7"]
+    expect(validateAction(index, values)).toBe(true)
+    expect(parseToolCall(index, values).params).toMatchObject({
+      name: "line_watch",
+      arguments: { signature: "a.B#run", classLoaderHash: "1a", line: 51, printFormat: 2, depthForJson: 4, groovy: "return locals.n", maxHit: 7 }
+    })
+    for (const line of ["0", "65536", "-2", "1.1", ""]) {
+      values[2] = line
+      expect(validateAction(index, values)).toBe(false)
+    }
+  })
+
   test("menu preserves expected action count", () => {
-    expect(menu.map((item) => item.name)).toEqual(["Watch", "OuterWatch", "Trace", "Monitor", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses", "Eval", "Exec", "GroovyLibrary", "Reset"])
+    expect(menu.map((item) => item.name)).toEqual(["Watch", "OuterWatch", "Trace", "LineWatch", "Monitor", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses", "Eval", "Exec", "GroovyLibrary", "Reset"])
   })
 })
