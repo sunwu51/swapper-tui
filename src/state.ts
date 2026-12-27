@@ -1,4 +1,4 @@
-import { buildInitialFormValues } from "./protocol.js"
+import { buildInitialFormValues, menu } from "./protocol.js"
 import type { AppState, ConnectionStatus } from "./types.js"
 
 const logMaxLength = 200
@@ -41,6 +41,13 @@ export function updateSelectedAction(state: AppState, actionIndex: number): AppS
 
 export function updateFormValue(state: AppState, index: number, value: string): AppState {
   const formValues = [...state.formValues]
+  if (menu[state.selectedActionIndex]?.name === "Exec" && index === 2) {
+    const java = buildInitialFormValues(state.selectedActionIndex)[0]
+    const kotlin = "fun exec() = listOf(1, 2, 3).sum()"
+    if (formValues[0] === (formValues[2] === "kotlin" ? kotlin : java)) {
+      formValues[0] = value === "kotlin" ? kotlin : java
+    }
+  }
   formValues[index] = value
   return {
     ...state,

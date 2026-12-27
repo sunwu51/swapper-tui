@@ -22,8 +22,14 @@ function actionIndex(name: string): number {
 }
 
 describe("protocol", () => {
+  test("Kotlin plugin defaults to status and installs only on request", () => {
+    const index = actionIndex("KotlinPlugin")
+    expect(parseToolCall(index, buildInitialFormValues(index)).params.arguments).toEqual({ action: "status" })
+    expect(parseToolCall(index, ["install"]).params).toMatchObject({ name: "kotlin_plugin", arguments: { action: "install" } })
+  })
+
   test("buildInitialFormValues copies defaults", () => {
-    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", "false", ""])
+    expect(buildInitialFormValues(actionIndex("Watch"))).toEqual(["", "", "0", "3", "", "false", "", "groovy", ""])
     expect(buildInitialFormValues(actionIndex("Exec"))[0]).toContain("ApplicationContext")
     expect(buildInitialFormValues(actionIndex("ChangeBody"))[3]).toBe("groovy")
     expect(buildInitialFormValues(actionIndex("ChangeResult"))[4]).toBe("groovy")
@@ -44,16 +50,16 @@ describe("protocol", () => {
     expect(payload.params.arguments.classLoaderHash).toBe("1fa1cab1")
     expect(payload.params.arguments.paramTypes).toEqual(["java.lang.String", "int"])
     expect(payload.params.arguments.body).toBe("return 1;")
-    expect(payload.params.arguments.mode).toBe(0)
+    expect(payload.params.arguments.engine).toBe("javassist")
     expect(typeof payload.id).toBe("string")
     expect(payload.id).toBe(String(payload.params.arguments.logId))
   })
 
-  test("Groovy changes preserve the script and use mode 2", () => {
+  test("Groovy changes preserve the script and use the groovy engine", () => {
     const body = parseToolCall(actionIndex("ChangeBody"), ["a.B#c", "", "int", "groovy", "return args[0]"])
     const result = parseToolCall(actionIndex("ChangeResult"), ["a.B#c", "", "", "*#run", "groovy", "false", "return proceed()"])
-    expect(body.params.arguments).toMatchObject({ mode: 2, body: "return args[0]" })
-    expect(result.params.arguments).toMatchObject({ mode: 2, body: "return proceed()", includeNested: false })
+    expect(body.params.arguments).toMatchObject({ engine: "groovy", body: "return args[0]" })
+    expect(result.params.arguments).toMatchObject({ engine: "groovy", body: "return proceed()", includeNested: false })
   })
 
   test("buildPayload serializes eval and decompile requests", () => {
@@ -78,6 +84,23 @@ describe("protocol", () => {
     expect(execPayload.params.arguments.classLoaderHash).toBe("exec-loader")
   })
 
+  test("Kotlin Exec and watches use the engine and the correct source field", () => {
+    for (const [name, source] of [["Exec", 0], ["Watch", 4], ["OuterWatch", 6], ["LineWatch", 5]] as const) {
+      const index = actionIndex(name)
+      const values = buildInitialFormValues(index)
+      expect(values.at(-2)).toBe(name === "Exec" ? "janino" : "groovy")
+      values[values.length - 2] = "kotlin"
+      values[values.length - 1] = JSON.stringify({ tenant: "object tenant" })
+      values[source] = name === "Exec" ? "fun exec() = 3" : "listOf(1,2).sum()"
+      const args = parseToolCall(index, values).params.arguments
+      expect(args.engine).toBe("kotlin")
+      expect(args.libraries).toEqual({ tenant: "object tenant" })
+      expect(menu[index].params.at(-1)?.checker('{"../bad":"object bad"}')).toBe(false)
+      expect(args[name === "Exec" ? "body" : "script"]).toBe(values[source])
+      expect(args).not.toHaveProperty("groovy")
+    }
+  })
+
   test("watch forms append Groovy options without shifting existing fields", () => {
     for (const name of ["Watch", "OuterWatch"]) {
       const index = actionIndex(name)
@@ -86,7 +109,7 @@ describe("protocol", () => {
       values[groovyIndex] = "return args[0]"
       values[groovyIndex + 1] = "true"
       const args = parseToolCall(index, values).params.arguments
-      expect(args.groovy).toBe("return args[0]")
+      expect(args.script).toBe("return args[0]")
       expect(args.scriptOnly).toBe(true)
       expect(args).not.toHaveProperty("libraryFields")
       expect(args).not.toHaveProperty("ognl")
@@ -110,7 +133,7 @@ describe("protocol", () => {
     const watchPayload = parseToolCall(actionIndex("Watch"), ["a.B#c", "", "10", "4", "return target.name", "false"])
     expect(watchPayload.params.name).toBe("watch")
     expect(watchPayload.params.arguments.signature).toBe("a.B#c")
-    expect(watchPayload.params.arguments.groovy).toBe("return target.name")
+    expect(watchPayload.params.arguments.script).toBe("return target.name")
     expect(watchPayload.params.arguments.minCost).toBe(10)
     expect(watchPayload.params.arguments.depthForJson).toBe(4)
 
@@ -137,7 +160,7 @@ describe("protocol", () => {
       ["a.B#c", "", "int", "a.Inner#call", "asm", "false", "$_ = 1;"])
     expect(changeResultPayload.params.name).toBe("change_result")
     expect(changeResultPayload.params.arguments.innerMethod).toBe("call")
-    expect(changeResultPayload.params.arguments.mode).toBe(1)
+    expect(changeResultPayload.params.arguments.engine).toBe("asm")
     expect(changeResultPayload.params.arguments.includeNested).toBe(false)
     expect(changeResultPayload.params.arguments.body).toBe("$_ = 1;")
   })
@@ -149,7 +172,7 @@ describe("protocol", () => {
       values[0] = "demo.Service#run"
       if (actionName === "OuterWatch") values[2] = "demo.Inner#call"
       expect(parseToolCall(index, values).params.arguments).not.toHaveProperty("maxHit")
-      const last = values.length - 1
+      const last = menu[index].params.findIndex(param => param.name.startsWith("MaxHit"))
       expect(menu[index]?.params[last]?.name).toContain("MaxHit")
       values[last] = "500"
       expect(validateAction(index, values)).toBe(true)
@@ -194,7 +217,7 @@ describe("protocol", () => {
     expect(validateAction(index, values)).toBe(true)
     expect(parseToolCall(index, values).params).toMatchObject({
       name: "line_watch",
-      arguments: { signature: "a.B#run", classLoaderHash: "1a", line: 51, printFormat: 2, depthForJson: 4, groovy: "return locals.n", maxHit: 7 }
+      arguments: { signature: "a.B#run", classLoaderHash: "1a", line: 51, printFormat: 2, depthForJson: 4, engine: "groovy", script: "return locals.n", maxHit: 7 }
     })
     for (const line of ["0", "65536", "-2", "1.1", ""]) {
       values[2] = line
@@ -203,6 +226,6 @@ describe("protocol", () => {
   })
 
   test("menu preserves expected action count", () => {
-    expect(menu.map((item) => item.name)).toEqual(["Watch", "OuterWatch", "Trace", "LineWatch", "Monitor", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses", "Eval", "Exec", "GroovyLibrary", "Reset"])
+    expect(menu.map((item) => item.name)).toEqual(["Watch", "OuterWatch", "Trace", "LineWatch", "Monitor", "ChangeBody", "ChangeResult", "Decompile", "FindSubclasses", "Eval", "Exec", "GroovyLibrary", "KotlinPlugin", "Reset"])
   })
 })

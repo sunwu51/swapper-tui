@@ -3,7 +3,7 @@ import { useKeyboard, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { ActionMenu } from "./components/action-menu.js"
 import { LogPanel } from "./components/log-panel.js"
 import { ParamForm } from "./components/param-form.js"
-import { buildPayload, menu, validateAction } from "./protocol.js"
+import { buildPayload, menu, validateAction, visibleParams } from "./protocol.js"
 import { appendLog, backToMenu, createInitialState, nextFocus, openAction, previousFocus, setConnectionStatus, updateFormValue, updateSelectedAction } from "./state.js"
 import { connectHttpTransport } from "./ws.js"
 import type { AppState } from "./types.js"
@@ -141,7 +141,7 @@ export function App({ host, port, connectBackend }: AppProps) {
       return
     }
 
-    const inputCount = menu[state.selectedActionIndex].params.length
+    const inputCount = visibleParams(state.selectedActionIndex, state.formValues).length
 
     if (key.name === "escape") {
       setValidationError(null)

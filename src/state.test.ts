@@ -39,3 +39,12 @@ describe("state helpers", () => {
     expect(state.logs).toEqual(["first", "second"])
   })
 })
+
+test("Exec switches untouched templates and preserves edits", () => {
+  const opened = openAction(createInitialState(), actionIndex("Exec"))
+  const kotlin = updateFormValue(opened, 2, "kotlin")
+  expect(kotlin.formValues[0]).toContain("fun exec()")
+  expect(updateFormValue(kotlin, 2, "janino").formValues[0]).toBe(opened.formValues[0])
+  const edited = updateFormValue(kotlin, 0, "fun exec() = 42")
+  expect(updateFormValue(edited, 2, "janino").formValues[0]).toBe("fun exec() = 42")
+})
