@@ -1,5 +1,5 @@
 import { useRef } from "react"
-import { menu } from "../protocol.js"
+import { menu, visibleParams } from "../protocol.js"
 
 type ParamFormProps = {
   actionIndex: number
@@ -12,13 +12,14 @@ type ParamFormProps = {
 
 export function ParamForm({ actionIndex, values, focusIndex, focused, validationError, onChange }: ParamFormProps) {
   const action = menu[actionIndex]
-  const submitFocused = focused && focusIndex === action.params.length
+  const params = visibleParams(actionIndex, values)
+  const submitFocused = focused && focusIndex === params.length
   const textareaRefs = useRef<Record<number, { plainText?: string; initialValue?: string } | null>>({})
 
   return (
     <box border borderStyle="rounded" borderColor="#d946ef" padding={1} flexDirection="column" gap={1} flexGrow={1} title={action.name}>
-      {action.params.length === 0 ? <text fg="#d1d5db">This action does not need parameters.</text> : null}
-      {action.params.map((param, index) => (
+      {params.length === 0 ? <text fg="#d1d5db">This action does not need parameters.</text> : null}
+      {params.map((param, index) => (
         <box key={`${action.name}-${param.name}`} flexDirection="column" gap={1}>
           <text fg="#a7f3d0">{param.name}</text>
           <box

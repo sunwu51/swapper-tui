@@ -1,10 +1,44 @@
 import type { FunctionDefinition } from "./types.js"
 
 const engineOptions = [
-  { name: "Groovy", description: "Default. Script with target, args, ctx, mdc and proceed() for inner calls", value: "groovy" },
+  { name: "Groovy", description: "Default. Script with target, args, ctx, mdc and proceed() for inner calls. Return conversion errors reach the caller at runtime", value: "groovy" },
   { name: "ASM", description: "Java source, bytecode engine", value: "asm" },
   { name: "Javassist", description: "Java source, source-level transformer", value: "javassist" }
 ]
+
+function scriptEngineParam() {
+  return {
+    name: "Script engine", inputType: "select" as const, value: "groovy", checker: () => true,
+    options: [
+      { name: "Groovy", description: "Default. Groovy script", value: "groovy" },
+      { name: "Kotlin", description: "Requires the Kotlin plugin. With Spring use ctx?.getBean(name), otherwise ctx is Any?", value: "kotlin" }
+    ]
+  }
+}
+
+const kotlinLibrariesParam = {
+  name: 'Kotlin libraries JSON (optional, e.g. {"demo":"object demo"})',
+  inputType: "text" as const,
+  value: "",
+  checker: (value: string) => {
+    if (!value.trim()) return true
+    try {
+      const files = JSON.parse(value)
+      return !!files && typeof files === "object" && !Array.isArray(files) &&
+        Object.entries(files).every(([name, source]) =>
+          /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(name) && typeof source === "string" && !!source.trim())
+    } catch { return false }
+  }
+}
+
+function kotlinLibraries(engine: string, sources: string) {
+  return engine === "kotlin" && sources?.trim() ? { libraries: JSON.parse(sources) } : {}
+}
+
+function watchScript(source: string, engine: string, libraries: string) {
+  const script = source?.trim() || undefined
+  return { engine: engine || "groovy", script, ...kotlinLibraries(engine, libraries) }
+}
 
 const booleanOptions = [
   { name: "true", description: "Enabled", value: "true" },
@@ -45,11 +79,6 @@ function classLoaderHashParam() {
 function optionalClassLoaderHash(value: string): Record<string, string> {
   const classLoaderHash = value.trim()
   return classLoaderHash ? { classLoaderHash } : {}
-}
-
-function engineToMode(value: string): number {
-  if (value === "javassist") return 0
-  return value === "asm" ? 1 : 2
 }
 
 function randomString(length: number): string {
@@ -117,9 +146,11 @@ export const menu: FunctionDefinition[] = [
       classLoaderHashParam(),
       { name: "MinCost", inputType: "text", checker: () => true, value: "0" },
       { name: "DepthForJson", inputType: "text", checker: () => true, value: "3" },
-      { name: "Groovy (ctx, mdc)", inputType: "text", checker: () => true, value: "" },
+      { name: "Script (ctx, mdc)", inputType: "text", checker: () => true, value: "" },
       { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
-      maxHitParam()
+      maxHitParam(),
+      scriptEngineParam(),
+      kotlinLibrariesParam
     ],
     toPayload: (params: string[]) => toolCall("watch", {
       ...commonArgs(),
@@ -127,7 +158,7 @@ export const menu: FunctionDefinition[] = [
       ...optionalClassLoaderHash(params[1] ?? ""),
       minCost: Number.parseInt(params[2] || "0", 10) || 0,
       depthForJson: Number.parseInt(params[3] || "3", 10) || 3,
-      groovy: params[4]?.trim() || undefined,
+      ...watchScript(params[4], params[7], params[8]),
       scriptOnly: params[5] === "true" || undefined,
       ...optionalMaxHit(params[6] ?? "")
     })
@@ -141,9 +172,11 @@ export const menu: FunctionDefinition[] = [
       { name: "IncludeNested", inputType: "select", checker: () => true, value: "true", options: booleanOptions },
       { name: "PrintLvt", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
       { name: "DepthForJson", inputType: "text", checker: () => true, value: "3" },
-      { name: "Groovy (ctx, mdc, locals with LVT)", inputType: "text", checker: () => true, value: "" },
+      { name: "Script (ctx, mdc, locals with LVT)", inputType: "text", checker: () => true, value: "" },
       { name: "ScriptOnly", inputType: "select", checker: () => true, value: "false", options: booleanOptions },
-      maxHitParam()
+      maxHitParam(),
+      scriptEngineParam(),
+      kotlinLibrariesParam
     ],
     toPayload: (params: string[]) => toolCall("outer_watch", {
       ...commonArgs(),
@@ -153,7 +186,7 @@ export const menu: FunctionDefinition[] = [
       includeNested: params[3] !== "false",
       printLvt: params[4] === "true",
       depthForJson: Number.parseInt(params[5] || "3", 10) || 3,
-      groovy: params[6]?.trim() || undefined,
+      ...watchScript(params[6], params[9], params[10]),
       scriptOnly: params[7] === "true" || undefined,
       ...optionalMaxHit(params[8] ?? "")
     })
@@ -189,8 +222,10 @@ export const menu: FunctionDefinition[] = [
         { name: "toJson", description: "Same JSON as Watch", value: "2" }
       ] },
       { name: "JSON depth (1-5)", inputType: "text", checker: value => /^[1-5]$/.test(value), value: "3" },
-      { name: "Groovy (replaces output: locals, target, line, ctx, mdc)", inputType: "text", checker: () => true, value: "" },
-      maxHitParam()
+      { name: "Script (replaces output: locals, target, line, ctx, mdc)", inputType: "text", checker: () => true, value: "" },
+      maxHitParam(),
+      scriptEngineParam(),
+      kotlinLibrariesParam
     ],
     toPayload: (params: string[]) => toolCall("line_watch", {
       ...commonArgs(),
@@ -199,7 +234,7 @@ export const menu: FunctionDefinition[] = [
       line: Number(params[2]),
       printFormat: Number(params[3]),
       depthForJson: Number(params[4]),
-      groovy: params[5]?.trim() || undefined,
+      ...watchScript(params[5], params[7], params[8]),
       ...optionalMaxHit(params[6] ?? "")
     })
   },
@@ -235,7 +270,7 @@ export const menu: FunctionDefinition[] = [
         ...optionalClassLoaderHash(params[1] ?? ""),
         paramTypes: parseParamTypes(params[2]),
         body: params[4],
-        mode: engineToMode(params[3])
+        engine: params[3] || "groovy"
       })
     }
   },
@@ -262,7 +297,7 @@ export const menu: FunctionDefinition[] = [
         innerClassName,
         innerMethod,
         body: params[6],
-        mode: engineToMode(params[4]),
+        engine: params[4] || "groovy",
         includeNested: params[5] !== "false"
       })
     }
@@ -304,6 +339,7 @@ export const menu: FunctionDefinition[] = [
     ],
     toPayload: (params: string[]) => toolCall("eval", {
       ...commonArgs(),
+      engine: "groovy",
       body: params[0],
       ...optionalClassLoaderHash(params[1] ?? "")
     })
@@ -325,13 +361,20 @@ export const menu: FunctionDefinition[] = [
     }
 `
       },
-      classLoaderHashParam()
+      classLoaderHashParam(),
+      { name: "Engine", inputType: "select", checker: nonEmptyChecker, value: "janino",
+        options: [
+          { name: "Java", value: "janino", description: "Body of w.Exec.exec() using Janino" },
+          { name: "Kotlin", value: "kotlin", description: "Full Kotlin file with top-level fun exec(). Requires the Kotlin plugin" }
+        ] },
+      kotlinLibrariesParam
     ],
     toPayload: (params: string[]) => toolCall("exec", {
       ...commonArgs(),
-      mode: 1,
+      engine: params[2] || "janino",
+      ...kotlinLibraries(params[2], params[3]),
       ...optionalClassLoaderHash(params[1] ?? ""),
-      body: `package w;
+      body: params[2] === "kotlin" ? params[0] : `package w;
 import w.Global;
 import w.util.SpringUtils;
 import org.springframework.context.ApplicationContext;
@@ -359,6 +402,17 @@ public class Exec{
     })
   },
   {
+    name: "KotlinPlugin",
+    params: [
+      { name: "Action", inputType: "select", checker: nonEmptyChecker, value: "status",
+        options: [
+          { name: "Status", value: "status", description: "Progress and manual wget instructions" },
+          { name: "Install", value: "install", description: "Download Kotlin support on the target host" }
+        ] }
+    ],
+    toPayload: (params: string[]) => toolCall("kotlin_plugin", { action: params[0] || "status" })
+  },
+  {
     name: "Reset",
     params: [],
     toPayload: () => toolCall("reset", { ...commonArgs() })
@@ -369,8 +423,15 @@ export function buildInitialFormValues(actionIndex: number): string[] {
   return menu[actionIndex].params.map((param: FunctionDefinition["params"][number]) => param.value)
 }
 
+// The optional source map is always the last field, directly after the engine.
+export function visibleParams(actionIndex: number, values: string[]) {
+  const params = menu[actionIndex].params
+  return params.at(-1) === kotlinLibrariesParam && values[params.length - 2] !== "kotlin"
+    ? params.slice(0, -1) : params
+}
+
 export function validateAction(actionIndex: number, values: string[]): boolean {
-  return menu[actionIndex].params.every((param: FunctionDefinition["params"][number], index: number) => param.checker(values[index] ?? ""))
+  return visibleParams(actionIndex, values).every((param: FunctionDefinition["params"][number], index: number) => param.checker(values[index] ?? ""))
 }
 
 export function buildPayload(actionIndex: number, values: string[]): string {
